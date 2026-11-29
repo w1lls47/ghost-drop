@@ -1,5 +1,5 @@
 /**
- * Ghost-Drop overlay renderer — v1.2.7
+ * Ghost-Drop overlay renderer — v1.2.8
  *
  * State machine  (body[data-state]):
  *   idle      — no files cached, no external drag happening

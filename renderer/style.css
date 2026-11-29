@@ -201,7 +201,9 @@ body[data-state="expanded"] #filePanel {
 #fileList {
   list-style: none;
   margin: 0; padding: 0;
-  max-height: 210px;
+  /* panel-h(242) - panel-padding(16) - shelfHeader(~22px) = ~204px.
+     Keep it a little under so the last row never clips. */
+  max-height: 190px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;

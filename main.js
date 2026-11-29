@@ -1,5 +1,5 @@
 /**
- * GHOST-DROP — main process v1.2.7
+ * GHOST-DROP — main process v1.2.8
  * ----------------------------------
  * Boot order is intentional:
  *
@@ -32,9 +32,10 @@ const SUPPORT_URL = 'https://flushop.lemonsqueezy.com/checkout/buy/7ee734e4-2fe7
 
 // ── Auto-updater ──────────────────────────────────────────────────────────────
 // Only active in a packaged build — dev mode skips it entirely.
-let autoUpdater     = null;
-let updateAvailable = false;
+let autoUpdater      = null;
+let updateAvailable  = false;
 let updateDownloaded = false;
+let downloadPercent  = 0;   // 0-100, shown in tray while downloading
 
 if (app.isPackaged) {
   try {
@@ -48,8 +49,19 @@ if (app.isPackaged) {
       rebuildTrayMenu(); // Tray now shows "Downloading update..."
     });
 
+    autoUpdater.on('download-progress', (progress) => {
+      // Update tooltip with live percentage so the user can see it's moving.
+      // Rebuild the menu label every 10% — avoid hammering the tray on every byte.
+      const pct = Math.round(progress.percent);
+      downloadPercent = pct;
+      if (tray) tray.setToolTip(`Ghost-Drop — Downloading update ${pct}%`);
+      if (pct % 10 === 0) rebuildTrayMenu();
+    });
+
     autoUpdater.on('update-downloaded', () => {
       updateDownloaded = true;
+      downloadPercent  = 0;
+      if (tray) tray.setToolTip('Ghost-Drop');
       rebuildTrayMenu(); // Tray now shows "Restart to install update"
       dialog.showMessageBox({
         type: 'info',
@@ -74,6 +86,8 @@ if (app.isPackaged) {
       // permanently-stuck "Downloading update..." the user can never retry.
       updateAvailable  = false;
       updateDownloaded = false;
+      downloadPercent  = 0;
+      if (tray) tray.setToolTip('Ghost-Drop');
       rebuildTrayMenu();
       const wasDownloading = err.message && err.message.toLowerCase().includes('download');
       dialog.showMessageBox({
@@ -190,7 +204,8 @@ function buildTrayMenuTemplate() {
         click: () => autoUpdater.quitAndInstall(false, true),
       });
     } else if (updateAvailable) {
-      template.push({ label: 'Downloading update...', enabled: false });
+      const pctLabel = downloadPercent > 0 ? ` ${downloadPercent}%` : '...';
+      template.push({ label: `Downloading update${pctLabel}`, enabled: false });
     } else {
       template.push({
         label: 'Check for updates',
