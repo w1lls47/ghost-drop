@@ -1,5 +1,5 @@
 /**
- * GHOST-DROP — main process v1.2.6
+ * GHOST-DROP — main process v1.2.7
  * ----------------------------------
  * Boot order is intentional:
  *
@@ -70,10 +70,18 @@ if (app.isPackaged) {
 
     autoUpdater.on('error', (err) => {
       console.error('[Ghost-Drop] updater error:', err.message);
+      // Reset state so the tray shows "Check for updates" again — not a
+      // permanently-stuck "Downloading update..." the user can never retry.
+      updateAvailable  = false;
+      updateDownloaded = false;
+      rebuildTrayMenu();
+      const wasDownloading = err.message && err.message.toLowerCase().includes('download');
       dialog.showMessageBox({
         type: 'info',
         title: 'Ghost-Drop',
-        message: 'Could not check for updates. Please check your internet connection.',
+        message: wasDownloading
+          ? 'Update download failed. Try "Check for updates" again in a moment.'
+          : 'Could not check for updates. Please check your internet connection.',
         buttons: ['OK'],
       }).catch(() => {});
     });
