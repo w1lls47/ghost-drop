@@ -1,5 +1,5 @@
 /**
- * GHOST-DROP — main process v1.2.9
+ * GHOST-DROP — main process v1.3.0
  * ----------------------------------
  * Boot order is intentional:
  *
@@ -21,6 +21,7 @@
 
 const { app, ipcMain, Tray, Menu, nativeImage, shell, dialog } = require('electron');
 const path = require('path');
+const fs   = require('fs');
 
 const ghostDirectory  = require('./modules/ghostDirectory');
 const preferences     = require('./modules/preferences');
@@ -29,6 +30,16 @@ const { createOverlayWindow, createTutorialWindow, wireResizeChannel } = require
 const { registerInterceptors } = require('./modules/osInterceptor');
 
 const SUPPORT_URL = 'https://flushop.lemonsqueezy.com/checkout/buy/7ee734e4-2fe7-403e-bf67-162c00549ae6';
+
+// ── Simple file logger (writes to %APPDATA%\Ghost-Drop\updater.log) ───────────
+function writeLog(msg) {
+  try {
+    const logDir  = app.getPath('userData');
+    const logFile = path.join(logDir, 'updater.log');
+    const line    = `[${new Date().toISOString()}] ${msg}\n`;
+    fs.appendFileSync(logFile, line);
+  } catch (_) {}
+}
 
 // ── Auto-updater ──────────────────────────────────────────────────────────────
 // Only active in a packaged build — dev mode skips it entirely.
@@ -45,6 +56,7 @@ if (app.isPackaged) {
     autoUpdater.autoInstallOnAppQuit = false; // User chooses when to restart
 
     autoUpdater.on('update-available', (info) => {
+      writeLog(`update-available version=${info.version}`);
       checkInProgress  = false;
       updateAvailable  = true;
       updateDownloaded = false;
@@ -74,6 +86,7 @@ if (app.isPackaged) {
     });
 
     autoUpdater.on('update-not-available', () => {
+      writeLog('update-not-available');
       checkInProgress = false;
       rebuildTrayMenu();
       dialog.showMessageBox({
@@ -86,6 +99,7 @@ if (app.isPackaged) {
 
     autoUpdater.on('error', (err) => {
       console.error('[Ghost-Drop] updater error:', err.message);
+      writeLog(`ERROR code=${err.code} message=${err.message} stack=${err.stack}`);
       // Reset state so the tray shows "Check for updates" again — not a
       // permanently-stuck "Downloading update..." the user can never retry.
       checkInProgress  = false;
@@ -218,8 +232,9 @@ function buildTrayMenuTemplate() {
         click: () => {
           if (checkInProgress) return;
           checkInProgress = true;
+          writeLog('check-for-updates triggered');
           rebuildTrayMenu(); // Shows "Checking..." while in-flight
-          autoUpdater.checkForUpdates().catch(() => {});
+          autoUpdater.checkForUpdates().catch((e) => writeLog(`checkForUpdates() threw: ${e.message}`));
         },
       });
     }
