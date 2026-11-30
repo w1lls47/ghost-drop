@@ -1,5 +1,5 @@
 /**
- * GHOST-DROP — main process v1.3.0
+ * GHOST-DROP — main process v1.3.1
  * ----------------------------------
  * Boot order is intentional:
  *
