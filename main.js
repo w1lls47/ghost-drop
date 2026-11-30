@@ -1,5 +1,5 @@
 /**
- * GHOST-DROP — main process v1.2.8
+ * GHOST-DROP — main process v1.2.9
  * ----------------------------------
  * Boot order is intentional:
  *
@@ -36,6 +36,7 @@ let autoUpdater      = null;
 let updateAvailable  = false;
 let updateDownloaded = false;
 let downloadPercent  = 0;   // 0-100, shown in tray while downloading
+let checkInProgress  = false; // guard against double-click on "Check for updates"
 
 if (app.isPackaged) {
   try {
@@ -44,7 +45,8 @@ if (app.isPackaged) {
     autoUpdater.autoInstallOnAppQuit = false; // User chooses when to restart
 
     autoUpdater.on('update-available', (info) => {
-      updateAvailable = true;
+      checkInProgress  = false;
+      updateAvailable  = true;
       updateDownloaded = false;
       rebuildTrayMenu(); // Tray now shows "Downloading update..."
     });
@@ -72,6 +74,8 @@ if (app.isPackaged) {
     });
 
     autoUpdater.on('update-not-available', () => {
+      checkInProgress = false;
+      rebuildTrayMenu();
       dialog.showMessageBox({
         type: 'info',
         title: 'Ghost-Drop',
@@ -84,6 +88,7 @@ if (app.isPackaged) {
       console.error('[Ghost-Drop] updater error:', err.message);
       // Reset state so the tray shows "Check for updates" again — not a
       // permanently-stuck "Downloading update..." the user can never retry.
+      checkInProgress  = false;
       updateAvailable  = false;
       updateDownloaded = false;
       downloadPercent  = 0;
@@ -208,8 +213,14 @@ function buildTrayMenuTemplate() {
       template.push({ label: `Downloading update${pctLabel}`, enabled: false });
     } else {
       template.push({
-        label: 'Check for updates',
-        click: () => { autoUpdater.checkForUpdates().catch(() => {}); },
+        label: checkInProgress ? 'Checking...' : 'Check for updates',
+        enabled: !checkInProgress,
+        click: () => {
+          if (checkInProgress) return;
+          checkInProgress = true;
+          rebuildTrayMenu(); // Shows "Checking..." while in-flight
+          autoUpdater.checkForUpdates().catch(() => {});
+        },
       });
     }
     template.push({ type: 'separator' });
