@@ -5,11 +5,11 @@ Explorer, then drag it back out into Premiere, Photoshop, Discord, anywhere —
 Ghost-Drop handles the routing and staging so you never see a save dialog.
 
 Files you drop are copied to a persistent shelf at `%APPDATA%\Ghost-Drop\Shelf`
-and remain there across app restarts until you click a file's **X** to delete
-it. There is no age-based auto-delete. New imports are written directly to the
-shelf; no per-session staging folder is created. Leftover temp folders from
-older versions are cleaned at startup. Uninstall removes the app's user data,
-including the shelf.
+and remain there across app restarts until you click a file's **X** or use the
+header's **Clear all** control (with confirmation). There is no age-based
+auto-delete. New imports are written directly to the shelf; no per-session
+staging folder is created. Leftover temp folders from older versions are
+cleaned at startup. Uninstall removes the app's user data, including the shelf.
 
 One file shows only the icon and count. Adding a second file opens the shelf
 automatically; after a restart, saved files start collapsed and open on hover.

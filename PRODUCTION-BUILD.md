@@ -16,13 +16,13 @@ The installer is written to `release\GhostDrop-Setup-<version>.exe`. The update 
 
 ## Test the app before release
 
-Use a disposable Windows test account or VM so the test shelf is separate from files you rely on. Install and launch the candidate build, then verify:
+Prefer a disposable Windows test account or VM. If testing on your only account, back up `%APPDATA%\Ghost-Drop\Shelf` first and use disposable test files. Install and launch the candidate build, then verify:
 
 1. Drop a local file and a browser item onto the overlay. Confirm they appear in the shelf and can be dragged into representative target apps.
 2. Quit from the tray and relaunch. Confirm unremoved files are still listed and their paths still work.
-3. Click **X** on a test item. Confirm it disappears from the shelf and its file is removed from `%APPDATA%\Ghost-Drop\Shelf`.
+3. Click **X** on a test item. Confirm it disappears from the shelf and its file is removed from `%APPDATA%\Ghost-Drop\Shelf`. Test **Clear all**: cancel once to verify nothing changes, then confirm and verify all remaining rows and stored files are removed.
 4. Drop two files with the same name, and verify both remain intact as separate entries.
-5. Check hover, expand/collapse, selection, reordering, tray behavior, and multi-file drag-out on Windows.
+5. Restart with saved files and verify the count starts collapsed, then opens on pointer hover without importing another file. Check fresh-import auto-open, leave delay, pinning, one/zero-file states, selection, reordering, tray behavior, and multi-file drag-out on Windows.
 
 Electron's Windows native drag behavior and visual rendering must be tested on Windows. In particular, multi-file drag-out is best-effort in the current implementation.
 

@@ -23,6 +23,7 @@ const countEl    = document.getElementById('count');
 const filePanel  = document.getElementById('filePanel');
 const fileListEl = document.getElementById('fileList');
 const pinBtnEl   = document.getElementById('pinBtn');
+const clearAllBtnEl = document.getElementById('clearAllBtn');
 
 // ── State ─────────────────────────────────────────────────────────────────────
 /** @type {{name:string, path:string}[]} */
@@ -246,8 +247,8 @@ filePanel.addEventListener('transitionend', e => {
   }
 });
 
-// ── Hover (mouse, not file drag) ──────────────────────────────────────────────
-window.addEventListener('mouseenter', () => {
+// ── Hover (pointer, not file drag) ────────────────────────────────────────────
+function onPointerEnter() {
   // The OS may not deliver mousemove here when a native drag ends in another app.
   if (outboundDragActive) {
     outboundDragActive = false;
@@ -258,11 +259,12 @@ window.addEventListener('mouseenter', () => {
   if (dragDepth > 0) return; // they're carrying a file — don't expand the list
   clearCollapseTimer();
   if (!isExpanded && cachedFiles.length >= 2) {
+    clearExpandTimer();
     expandTimer = setTimeout(requestExpand, HOVER_EXPAND_DELAY_MS); // tiny debounce, avoids accidental opens
   }
-});
+}
 
-window.addEventListener('mouseleave', () => {
+function onPointerLeave() {
   clearExpandTimer();
   if (ignoringMouseLeave) return; // suppress post-expand spurious event
   if (isReordering) return;
@@ -272,7 +274,12 @@ window.addEventListener('mouseleave', () => {
   // making the drop target disappear.
   if (dragDepth > 0) return;
   scheduleCollapse();
-});
+}
+
+// Listen on the document body rather than `window`: Chromium does not reliably
+// dispatch DOM mouseenter events to window, which made hover-only expansion fail.
+body.addEventListener('pointerenter', onPointerEnter);
+body.addEventListener('pointerleave', onPointerLeave);
 
 // ── Inbound: intercept all native drag events on this window ──────────────────
 ['dragenter','dragover','drop'].forEach(evt =>
@@ -322,7 +329,7 @@ window.addEventListener('drop', async e => {
 // When the cursor moves freely (no button held, no ongoing reorder), clear any
 // stale dragDepth. Electron's startDrag() fires dragenter on the window as the
 // cursor moves, but never fires dragend or dragleave when the native drag ends
-// outside — leaving dragDepth stuck at >0 and blocking mouseenter-based expand.
+// outside — leaving dragDepth stuck at >0 and blocking pointer-based expansion.
 window.addEventListener('mousemove', e => {
   if (e.buttons === 0) outboundDragActive = false;
   if (e.buttons === 0 && dragDepth > 0 && !isReordering) {
@@ -548,6 +555,47 @@ fileListEl.addEventListener('dragstart', e => {
   e.preventDefault();
   const f = cachedFiles.find(x => x.path === row.dataset.path);
   if (f) handOff([f]);
+});
+
+// Clear every persisted shelf item only after an explicit confirmation.
+clearAllBtnEl.addEventListener('click', async e => {
+  e.stopPropagation();
+  if (cachedFiles.length === 0 || clearAllBtnEl.disabled) return;
+
+  const filesToDelete = [...cachedFiles];
+  const confirmed = window.confirm(
+    `Permanently delete all ${filesToDelete.length} files from the shelf? This cannot be undone.`
+  );
+  if (!confirmed) return;
+
+  clearAllBtnEl.disabled = true;
+  const results = await Promise.all(filesToDelete.map(async file => {
+    try {
+      const deleted = await window.ghostDrop.deleteFile(file.name);
+      if (deleted === false) throw new Error('The backend did not confirm deletion.');
+      return { file, deleted: true };
+    } catch (error) {
+      console.error(`Failed to clear "${file.name}" from the shelf (${file.path}).`, error);
+      return { file, deleted: false };
+    }
+  }));
+
+  const deletedPaths = new Set(results.filter(result => result.deleted).map(result => result.file.path));
+  cachedFiles = cachedFiles.filter(file => !deletedPaths.has(file.path));
+  for (const filePath of deletedPaths) selectedPaths.delete(filePath);
+  render();
+
+  if (cachedFiles.length <= 1 && isExpanded) {
+    isPinned = false;
+    pinBtnEl.classList.remove('active');
+    requestCollapse();
+  }
+  clearAllBtnEl.disabled = false;
+
+  const failedCount = results.length - deletedPaths.size;
+  if (failedCount > 0) {
+    window.alert(`Could not delete ${failedCount} file${failedCount === 1 ? '' : 's'}. The remaining item(s) are still on the shelf.`);
+  }
 });
 
 // ── Pin button ───────────────────────────────────────────────────────────────
