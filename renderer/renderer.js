@@ -30,6 +30,7 @@ let cachedFiles   = [];
 const selectedPaths = new Set();
 
 let dragDepth     = 0;   // counts OS drag enter/leave pairs (inbound file gesture)
+let outboundDragActive = false; // suppresses synthetic inbound drag state during native drag-out
 let isExpanded    = false;
 let isPinned      = false; // true = shelf stays open regardless of mouse position
 let isReordering  = false;
@@ -58,8 +59,9 @@ const TYPE_ICONS = {
   '.xls':'📊','.xlsx':'📊','.csv':'📊',
   '.ppt':'🖼️','.pptx':'🖼️',
   '.exe':'⚙️','.msi':'⚙️','.dmg':'⚙️',
+  '.yml':'⚙️','.yaml':'⚙️','.json':'⚙️','.xml':'⚙️','.ini':'⚙️','.conf':'⚙️',
 };
-const DEFAULT_ICON = '📁';
+const DEFAULT_ICON = '📄';
 
 function getExt(name) {
   const i = name.lastIndexOf('.');
@@ -217,6 +219,12 @@ filePanel.addEventListener('transitionend', e => {
 
 // ── Hover (mouse, not file drag) ──────────────────────────────────────────────
 window.addEventListener('mouseenter', () => {
+  // The OS may not deliver mousemove here when a native drag ends in another app.
+  if (outboundDragActive) {
+    outboundDragActive = false;
+    dragDepth = 0;
+    render();
+  }
   if (ignoringMouseEnter) return; // suppress post-collapse spurious event
   if (dragDepth > 0) return; // they're carrying a file — don't expand the list
   clearCollapseTimer();
@@ -242,7 +250,13 @@ window.addEventListener('mouseleave', () => {
   window.addEventListener(evt, e => { e.preventDefault(); e.stopPropagation(); })
 );
 
-window.addEventListener('dragenter', () => { dragDepth++; render(); });
+window.addEventListener('dragenter', () => {
+  // Electron can synthesize dragenter while startDrag() is carrying a file
+  // out. Treating that as inbound leaves the watermark in its active state.
+  if (outboundDragActive) return;
+  dragDepth++;
+  render();
+});
 window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth - 1); render(); });
 
 // dragend fires when the user cancels a drag (Escape key) or the drag
@@ -250,6 +264,7 @@ window.addEventListener('dragleave', () => { dragDepth = Math.max(0, dragDepth -
 // doesn't get stuck in 'hover' and also clear any pending collapse that
 // was held off during the drag.
 window.addEventListener('dragend', () => {
+  outboundDragActive = false;
   dragDepth = 0;
   render();
   if (isExpanded && !isReordering) {
@@ -281,6 +296,7 @@ window.addEventListener('drop', async e => {
 // cursor moves, but never fires dragend or dragleave when the native drag ends
 // outside — leaving dragDepth stuck at >0 and blocking mouseenter-based expand.
 window.addEventListener('mousemove', e => {
+  if (e.buttons === 0) outboundDragActive = false;
   if (e.buttons === 0 && dragDepth > 0 && !isReordering) {
     dragDepth = 0;
     render();
@@ -466,6 +482,7 @@ function startReorder(targetPath) {
 // ── Outbound drags ────────────────────────────────────────────────────────────
 function handOff(subset) {
   if (subset.length === 0) return;
+  outboundDragActive = true;
   window.ghostDrop.startNativeDrag(subset.map(f => f.path));
 
   // Files stay on the shelf. Only the × button removes them.
