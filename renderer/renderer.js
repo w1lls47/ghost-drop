@@ -38,6 +38,10 @@ let loadingCount  = 0;   // number of active URL/blob fetches
 
 let expandTimer   = null;
 let collapseTimer = null;
+const HOVER_EXPAND_DELAY_MS = 60;
+const SHELF_LEAVE_DELAY_MS = 800;
+const NEW_IMPORT_GRACE_MS = 5000;
+let autoExpandUntil = 0;
 
 // When the native window repositions on expand/collapse (setBounds moves it
 // up or down by 250px), Chromium synthesises spurious mouseleave/mouseenter
@@ -162,10 +166,12 @@ function makeRow(f) {
 }
 
 // ── Expand / Collapse ─────────────────────────────────────────────────────────
-function requestExpand() {
+function requestExpand(fromNewImport = false) {
   // Shelf only opens when there are 2 or more files. With a single file the
   // icon + count badge is enough — no need to expand the drawer.
-  if (cachedFiles.length < 2 || isExpanded) return;
+  if (cachedFiles.length < 2) return;
+  if (fromNewImport) autoExpandUntil = Date.now() + NEW_IMPORT_GRACE_MS;
+  if (isExpanded) { clearCollapseTimer(); return; }
   clearCollapseTimer();
   filePanel.classList.remove('collapsing');
   // 1. Grow the native window first (single setBounds call)
@@ -190,6 +196,7 @@ function requestCollapse() {
   // Shelf is pinned — user wants it to stay open.
   if (isPinned) return;
   clearExpandTimer();
+  autoExpandUntil = 0;
   filePanel.classList.add('collapsing');
   isExpanded = false;
   // Guard against immediate re-expand: once collapse starts, mouseenter would
@@ -202,6 +209,15 @@ function requestCollapse() {
 
 function clearExpandTimer()  { if (expandTimer)  { clearTimeout(expandTimer);  expandTimer  = null; } }
 function clearCollapseTimer(){ if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = null; } }
+function scheduleCollapse() {
+  if (!isExpanded || isPinned) return;
+  clearCollapseTimer();
+  const importGrace = Math.max(0, autoExpandUntil - Date.now());
+  collapseTimer = setTimeout(requestCollapse, Math.max(SHELF_LEAVE_DELAY_MS, importGrace));
+}
+function isPointerOverOverlay() {
+  return body.matches(':hover');
+}
 
 // After the CSS collapse transition finishes, snap the window back to icon size
 filePanel.addEventListener('transitionend', e => {
@@ -229,7 +245,7 @@ window.addEventListener('mouseenter', () => {
   if (dragDepth > 0) return; // they're carrying a file — don't expand the list
   clearCollapseTimer();
   if (!isExpanded && cachedFiles.length >= 2) {
-    expandTimer = setTimeout(requestExpand, 60); // tiny debounce, avoids accidental opens
+    expandTimer = setTimeout(requestExpand, HOVER_EXPAND_DELAY_MS); // tiny debounce, avoids accidental opens
   }
 });
 
@@ -242,7 +258,7 @@ window.addEventListener('mouseleave', () => {
   // a file and brings it back would otherwise shrink the window mid-drag,
   // making the drop target disappear.
   if (dragDepth > 0) return;
-  collapseTimer = setTimeout(requestCollapse, 160);
+  scheduleCollapse();
 });
 
 // ── Inbound: intercept all native drag events on this window ──────────────────
@@ -267,9 +283,8 @@ window.addEventListener('dragend', () => {
   outboundDragActive = false;
   dragDepth = 0;
   render();
-  if (isExpanded && !isReordering) {
-    clearCollapseTimer();
-    collapseTimer = setTimeout(requestCollapse, 160);
+  if (isExpanded && !isReordering && !isPointerOverOverlay()) {
+    scheduleCollapse();
   }
 });
 
@@ -285,7 +300,7 @@ window.addEventListener('drop', async e => {
   if (added.length > 0) {
     mergeCachedFiles(added);
     render();
-    requestExpand();
+    requestExpand(true);
   } else {
     render();
   }
@@ -354,7 +369,7 @@ async function processDropData(files, items, uriList) {
         if (result.length > 0) {
           mergeCachedFiles(result.splice(0));
           render();
-          requestExpand();
+          requestExpand(true);
         }
       }
     }
@@ -498,10 +513,7 @@ function handOff(subset) {
   // is in flight, so the collapse timer never starts on its own — the shelf
   // stays open permanently. Kick the timer here so the shelf retracts cleanly
   // after the user drops the file into another app.
-  if (isExpanded && !isReordering) {
-    clearCollapseTimer();
-    collapseTimer = setTimeout(requestCollapse, 400);
-  }
+  if (isExpanded && !isReordering) scheduleCollapse();
 }
 
 // Drag the main ghost icon → hand off selection (or everything if nothing selected)
@@ -531,11 +543,8 @@ pinBtnEl.addEventListener('click', e => {
   isPinned = !isPinned;
   pinBtnEl.classList.toggle('active', isPinned);
   pinBtnEl.title = isPinned ? 'Unpin shelf' : 'Pin shelf open';
-  // If the user unpins while hovering, restart the normal collapse timer
-  if (!isPinned && isExpanded) {
-    clearCollapseTimer();
-    collapseTimer = setTimeout(requestCollapse, 160);
-  }
+  // If unpinned outside the overlay, resume the normal delayed collapse.
+  if (!isPinned && isExpanded && !isPointerOverOverlay()) scheduleCollapse();
 });
 
 // ── Initial render ────────────────────────────────────────────────────────────
@@ -544,6 +553,12 @@ window.ghostDrop.listShelf().then(files => {
   // Keep any files dropped while the initial IPC request was in flight.
   mergeCachedFiles(Array.isArray(files) ? files : []);
   render();
+  // Hover can begin before this asynchronous restore finishes (or the pointer
+  // may already be over the icon when the window opens). Honor that hover now.
+  if (cachedFiles.length >= 2 && isPointerOverOverlay()) {
+    clearExpandTimer();
+    expandTimer = setTimeout(requestExpand, HOVER_EXPAND_DELAY_MS);
+  }
 }).catch(error => {
   console.error('Failed to load the persisted shelf files:', error);
 });
