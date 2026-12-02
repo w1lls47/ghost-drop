@@ -1,5 +1,5 @@
 /**
- * GHOST-DROP — main process v1.3.1
+ * GHOST-DROP — main process v1.3.2
  * ----------------------------------
  * Boot order is intentional:
  *
@@ -52,8 +52,12 @@ let checkInProgress  = false; // guard against double-click on "Check for update
 if (app.isPackaged) {
   try {
     autoUpdater = require('electron-updater').autoUpdater;
-    autoUpdater.autoDownload = true;         // Download silently in background
-    autoUpdater.autoInstallOnAppQuit = false; // User chooses when to restart
+    autoUpdater.autoDownload = true;              // Download silently in background
+    autoUpdater.autoInstallOnAppQuit = false;     // User chooses when to restart
+    // Ghost-Drop is unsigned (no code-signing cert). Without this flag,
+    // electron-updater rejects the downloaded installer with ERR_UPDATER_INVALID_SIGNATURE
+    // even though the file is legitimate — it just isn't signed by FlushTech.
+    autoUpdater.verifyUpdateCodeSignature = false;
 
     autoUpdater.on('update-available', (info) => {
       writeLog(`update-available version=${info.version}`);
