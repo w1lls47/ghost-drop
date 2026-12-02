@@ -1,5 +1,5 @@
 /**
- * Ghost-Drop overlay renderer — v1.3.2
+ * Ghost-Drop overlay renderer — v1.3.3
  *
  * State machine  (body[data-state]):
  *   idle      — no files cached, no external drag happening
@@ -68,6 +68,14 @@ function getExt(name) {
 function isImageFile(name)  { return IMAGE_EXTS.has(getExt(name)); }
 function typeIcon(name)     { return TYPE_ICONS[getExt(name)] || DEFAULT_ICON; }
 function toFileUrl(p)       { return 'file:///' + p.replace(/\\/g, '/').replace(/^\//, ''); }
+
+function mergeCachedFiles(files) {
+  const byPath = new Map(cachedFiles.map(file => [file.path, file]));
+  for (const file of files) {
+    if (file && file.path && !byPath.has(file.path)) byPath.set(file.path, file);
+  }
+  cachedFiles = Array.from(byPath.values());
+}
 
 // ── Visual state machine ──────────────────────────────────────────────────────
 function syncState() {
@@ -260,7 +268,7 @@ window.addEventListener('drop', async e => {
 
   const added = await processDropData(files, items, uriList);
   if (added.length > 0) {
-    cachedFiles = cachedFiles.concat(added);
+    mergeCachedFiles(added);
     render();
     requestExpand();
   } else {
@@ -328,7 +336,7 @@ async function processDropData(files, items, uriList) {
         setLoading(-1);
         // Update the badge as each file lands, not only when all are done
         if (result.length > 0) {
-          cachedFiles = cachedFiles.concat(result.splice(0));
+          mergeCachedFiles(result.splice(0));
           render();
           requestExpand();
         }
@@ -363,7 +371,7 @@ async function processDropData(files, items, uriList) {
 // ── File list interactions ─────────────────────────────────────────────────────
 
 // Click: toggle selection (any click that isn't on grip or X)
-fileListEl.addEventListener('click', e => {
+fileListEl.addEventListener('click', async e => {
   // X button
   const xBtn = e.target.closest('.remove-btn');
   if (xBtn) {
@@ -371,6 +379,17 @@ fileListEl.addEventListener('click', e => {
     const row = xBtn.closest('.file-row');
     if (!row) return;
     const p = row.dataset.path;
+    const file = cachedFiles.find(f => f.path === p);
+    if (!file) return;
+    xBtn.disabled = true;
+    try {
+      const deleted = await window.ghostDrop.deleteFile(file.name);
+      if (deleted === false) throw new Error('The backend did not confirm deletion.');
+    } catch (error) {
+      console.error(`Failed to delete "${file.name}" from the shelf (${p}); the row was kept.`, error);
+      xBtn.disabled = false;
+      return;
+    }
     cachedFiles = cachedFiles.filter(f => f.path !== p);
     selectedPaths.delete(p);
     render();
@@ -504,3 +523,10 @@ pinBtnEl.addEventListener('click', e => {
 
 // ── Initial render ────────────────────────────────────────────────────────────
 render();
+window.ghostDrop.listShelf().then(files => {
+  // Keep any files dropped while the initial IPC request was in flight.
+  mergeCachedFiles(Array.isArray(files) ? files : []);
+  render();
+}).catch(error => {
+  console.error('Failed to load the persisted shelf files:', error);
+});

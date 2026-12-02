@@ -1,22 +1,16 @@
 /**
- * GHOST-DROP — main process v1.3.2
+ * GHOST-DROP — main process v1.3.3
  * ----------------------------------
  * Boot order is intentional:
  *
  *   1. Raise the overlay window FIRST — so the user sees it within ~300 ms
  *      of clicking the icon, before any heavy I/O has started. Perceived
  *      launch speed is the goal, not actual launch speed.
- *   2. Wire IPC channels immediately — renderer will be loading in parallel
- *      and may send messages before step 3 finishes.
- *   3. Arm exit hooks (no session dir yet, that comes in step 4).
- *   4. Stand up the tray.
- *   5. Run all async startup I/O in the background:
- *        purgeOrphans  → delete any %TEMP%\GhostDrop_* from a previous crash
- *        sweepOldShelf → delete shelf files older than 30 days, silently
- *        initSession   → create this run's temp staging directory
- *      Then tell the Executioner the session dir so it can purge it on exit.
- *   6. Show the tutorial on first ever launch.
- *   7. No automatic update check — user triggers manually via tray menu.
+ *   2. Wire IPC channels immediately — renderer will be loading in parallel.
+ *   3. Stand up the tray.
+ *   4. Remove any leftover temp folders from earlier app versions.
+ *   5. Show the tutorial on first ever launch.
+ *   6. No automatic update check — user triggers manually via tray menu.
  */
 
 const { app, ipcMain, Tray, Menu, nativeImage, shell, dialog } = require('electron');
@@ -25,7 +19,6 @@ const fs   = require('fs');
 
 const ghostDirectory  = require('./modules/ghostDirectory');
 const preferences     = require('./modules/preferences');
-const { armExitHooks, setSessionDir } = require('./modules/executioner');
 const { createOverlayWindow, createTutorialWindow, wireResizeChannel } = require('./modules/uiOverlay');
 const { registerInterceptors } = require('./modules/osInterceptor');
 
@@ -132,7 +125,7 @@ let tutorialWindow = null;
 let tray          = null;
 
 // Single-instance lock — prevent two Ghost-Drop processes competing over the
-// same shelf directory and temp session.
+// same shelf directory and in-memory file list.
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) {
   app.quit();
@@ -154,28 +147,19 @@ async function bootstrap() {
   wireResizeChannel(ipcMain, mainWindow);
   registerInterceptors(ipcMain, mainWindow);
 
-  // ── 3. Exit hooks (no session dir yet — setSessionDir() fills it in) ─────
-  armExitHooks(app);
-
-  // ── 4. Tray ───────────────────────────────────────────────────────────────
+  // ── 3. Tray ───────────────────────────────────────────────────────────────
   createTray();
   wireTutorialChannels();
 
-  // ── 5. Background I/O — runs after the window is already visible ──────────
+  // ── 4. Remove temp directories left by earlier versions after a crash ──────
   ghostDirectory.purgeOrphans().catch(() => {});
-  ghostDirectory.sweepOldShelfFiles().catch(() => {});
-  ghostDirectory.initSession().then(dir => {
-    setSessionDir(dir); // Executioner now knows what to wipe on exit
-  }).catch(err => {
-    console.error('[Ghost-Drop] initSession failed:', err.message);
-  });
 
-  // ── 6. First-launch tutorial ──────────────────────────────────────────────
+  // ── 5. First-launch tutorial ──────────────────────────────────────────────
   if (!preferences.getPrefs().tutorialSeen) {
     setTimeout(openTutorial, 700);
   }
 
-  // ── 7. No automatic update check — user triggers manually via tray menu ──
+  // ── 6. No automatic update check — user triggers manually via tray menu ──
 }
 
 // ── Tutorial ─────────────────────────────────────────────────────────────────
@@ -238,7 +222,24 @@ function buildTrayMenuTemplate() {
           checkInProgress = true;
           writeLog('check-for-updates triggered');
           rebuildTrayMenu(); // Shows "Checking..." while in-flight
-          autoUpdater.checkForUpdates().catch((e) => writeLog(`checkForUpdates() threw: ${e.message}`));
+          autoUpdater.checkForUpdates().catch((e) => {
+            writeLog(`checkForUpdates() threw: ${e.message}`);
+            // The error event normally resets this, but recover if only the
+            // returned promise rejects so the tray remains usable.
+            if (!checkInProgress) return;
+            checkInProgress = false;
+            updateAvailable = false;
+            updateDownloaded = false;
+            downloadPercent = 0;
+            if (tray) tray.setToolTip('Ghost-Drop');
+            rebuildTrayMenu();
+            dialog.showMessageBox({
+              type: 'info',
+              title: 'Ghost-Drop',
+              message: 'Could not check for updates. Please check your internet connection.',
+              buttons: ['OK'],
+            }).catch(() => {});
+          });
         },
       });
     }

@@ -8,6 +8,10 @@ contextBridge.exposeInMainWorld('ghostDrop', {
   fetchUrl:    (url)                => ipcRenderer.invoke('ghost-drop:fetch-url', url),
   /** Write a raw ArrayBuffer (blob from browser) to the shelf. */
   writeBlob:   (buffer, fileName)   => ipcRenderer.invoke('ghost-drop:write-blob', buffer, fileName),
+  /** List files currently persisted on the shelf. */
+  listShelf:   ()                   => ipcRenderer.invoke('ghost-drop:list-shelf'),
+  /** Delete a persisted shelf file by its stored file name. */
+  deleteFile:  (name)               => ipcRenderer.invoke('ghost-drop:delete-file', name),
 
   // ── Window sizing (animation) ─────────────────────────────────────────────
   /** Expand the native window to its full height — call BEFORE CSS transition. */

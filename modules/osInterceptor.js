@@ -56,6 +56,24 @@ function registerInterceptors(ipcMain, win) {
     }
   });
 
+  // ── PERMANENT SHELF: list and explicitly delete user-managed files ────────
+  ipcMain.handle('ghost-drop:list-shelf', async () => {
+    try {
+      return await ghostDirectory.listShelfFiles();
+    } catch (err) {
+      console.error('[Ghost-Drop] shelf listing failed:', err.message);
+      return [];
+    }
+  });
+  ipcMain.handle('ghost-drop:delete-file', async (_e, fileName) => {
+    try {
+      return await ghostDirectory.deleteShelfFile(fileName);
+    } catch (err) {
+      console.error('[Ghost-Drop] shelf deletion failed:', err.message);
+      return false;
+    }
+  });
+
   // ── OUTBOUND: native OS drag ──────────────────────────────────────────────
   // Must be fire-and-forget (ipcMain.on, not handle) — startDrag() must be
   // called synchronously with respect to the user's mouse-down gesture.

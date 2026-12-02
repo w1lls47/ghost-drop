@@ -1,13 +1,9 @@
 /**
- * PREFERENCES (small, separate from the Ghost Directory on purpose)
+ * PREFERENCES (small, separate from the persistent shelf on purpose)
  * --------------------------------------------------------------------
- * The Executioner's "zero footprint" promise is specifically about the
- * temp file cache — it has nothing to do with the app remembering whether
- * you've seen the onboarding tutorial. This is a tiny JSON file in
- * Electron's standard per-user app-data folder, the normal place any
- * desktop app stores settings. It gets wiped automatically on uninstall
- * (see the `deleteAppDataOnUninstall` build setting), so it doesn't leave
- * anything behind either.
+ * Whether the user has seen the onboarding tutorial is stored in a small
+ * JSON file in Electron's standard per-user app-data folder. It is separate
+ * from the persistent shelf and is removed on uninstall by the installer.
  */
 
 const fs = require('fs');

@@ -27,35 +27,35 @@
 <body>
 <div class="wrap">
   <h1>Ghost-Drop</h1>
-  <p class="meta">Privacy Policy &mdash; Effective date: 2026-11-10</p>
+  <p class="meta">Privacy Policy &mdash; Effective date: 2026-12-02</p>
 
   <h2>Overview</h2>
-  <p>Ghost-Drop is a free, offline desktop utility for Windows. It creates a frameless overlay that lets you stage files for drag-and-drop into other applications. This policy explains what data the application handles, how it is stored locally, and what leaves your device.</p>
+  <p>Ghost-Drop is a free Windows desktop utility with a frameless overlay for staging files for drag-and-drop into other applications. This policy explains what data the application handles, how it is stored locally, and what leaves your device.</p>
 
   <h2>Data collected</h2>
-  <p>Ghost-Drop collects <strong>no personal data</strong>. The application does not create user accounts, does not require an internet connection, and does not transmit any information to external servers.</p>
+  <p>Ghost-Drop does not create accounts or collect analytics, crash reports, or telemetry. The app makes network requests when you drop a remote URL or manually check for updates. If you choose Support FlushTech, it opens an external page in your default browser. These connections reveal ordinary information, such as your IP address, to the respective host.</p>
 
   <h2>Local file storage (Shelf)</h2>
   <p>When you drop a local file, a remote URL, or a browser blob into the Ghost-Drop overlay, Ghost-Drop copies that file to a permanent shelf folder on your device:</p>
   <p><strong>%APPDATA%\Ghost-Drop\Shelf\</strong></p>
-  <p>This copy is kept so that the file remains available for drag-and-drop into target applications even if the original source is closed or unreachable. Shelf files older than <strong>30 days</strong> are deleted silently at the next application launch.</p>
-  <p>The <strong>×</strong> button on a shelf item removes that item from the visible shelf list within the current session. It does not delete the underlying file from <code>%APPDATA%\Ghost-Drop\Shelf</code>. To permanently delete shelf copies, open that folder in File Explorer and delete the files directly, or allow the 30-day automatic sweep to remove them.</p>
+  <p>This copy remains available across application restarts until you delete it. There is no age-based automatic deletion.</p>
+  <p>The <strong>×</strong> button permanently deletes that shelf copy from <code>%APPDATA%\Ghost-Drop\Shelf</code>. Uninstalling Ghost-Drop is configured to remove its application data, including the shelf, so copy out any files you want to keep before uninstalling.</p>
   <p>No shelf files are uploaded or transmitted anywhere. All storage is local to your device.</p>
 
   <h2>Application preferences</h2>
   <p>Ghost-Drop saves user preferences (such as window position and opacity) using Electron's built-in storage, also located under your local AppData folder. These values never leave your device.</p>
 
   <h2>Remote URL fetching</h2>
-  <p>When you drop a remote URL (from a browser tab, for example) onto the Ghost-Drop overlay, the application makes an outbound HTTP(S) request directly to that URL in order to download the file to your local shelf. This request originates from your device and goes to the host the URL points to. No data is sent to FlushTech or any third party — the request is solely between your device and the URL's host, initiated by your explicit drop action.</p>
+  <p>When you drop a remote URL (from a browser tab, for example) onto the Ghost-Drop overlay, the application makes an outbound HTTP(S) request directly to that URL in order to download the file to your local shelf. This request originates from your device and goes to the host the URL points to. Ghost-Drop does not send the file or other app data to FlushTech.</p>
 
   <h2>Telemetry</h2>
   <p>Ghost-Drop does not include any analytics, crash reporting, or telemetry of any kind. No usage data is collected or transmitted.</p>
 
   <h2>Third-party services</h2>
-  <p>Ghost-Drop does not integrate with any third-party service. The optional in-tray "Support FlushTech" link opens your default browser to an external page; this is a one-way navigation and no data is sent on your behalf by Ghost-Drop.</p>
+  <p>The optional in-tray "Support FlushTech" link opens your default browser to an external page. The app also contacts GitHub only when you manually check for updates.</p>
 
   <h2>Updates</h2>
-  <p>Ghost-Drop includes an optional update mechanism (electron-updater). No update check runs automatically at launch. When you click <strong>Check for updates</strong> in the tray menu, the application makes an outbound HTTPS request to GitHub Releases to retrieve the latest version metadata. If a newer installer is available it is downloaded silently in the background and applied the next time you quit and relaunch — no personal data is transmitted during this process. You can ignore the prompt and continue using the current version at any time. New releases are also published at <a href="https://github.com/w1lls47/ghost-drop/releases">github.com/w1lls47/ghost-drop/releases</a>.</p>
+  <p>Ghost-Drop includes an optional update mechanism (electron-updater). No update check runs automatically at launch. When you click <strong>Check for updates</strong> in the tray menu, the application makes an outbound HTTPS request to GitHub Releases to retrieve the latest version metadata. If a newer installer is available it is downloaded in the background. The update is installed only after you choose <strong>Restart to install update</strong> in the tray. You can ignore the update and continue using the current version. New releases are also published at <a href="https://github.com/w1lls47/ghost-drop/releases">github.com/w1lls47/ghost-drop/releases</a>.</p>
 
   <h2>Children</h2>
   <p>Ghost-Drop is a general-purpose desktop tool and is not directed at children under 13. No age-related data is collected.</p>
