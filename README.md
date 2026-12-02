@@ -15,7 +15,8 @@ One file shows only the icon and count. Adding a second file opens the shelf
 automatically; after a restart, saved files start collapsed and open on hover.
 The shelf stays open while the pointer is over the overlay and folds about
 800 ms after it leaves. Pin keeps it open. A fresh import keeps the shelf open
-for up to five seconds after the pointer leaves.
+for a five-second initial grace period; if it is hovered, it stays open until
+the pointer leaves.
 
 This is the same category of utility as macOS tools like Yoink/Dropzone,
 built from scratch for the spec you gave me, mapped 1:1 onto Electron's

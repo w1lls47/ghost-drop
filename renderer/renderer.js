@@ -171,7 +171,11 @@ function requestExpand(fromNewImport = false) {
   // icon + count badge is enough — no need to expand the drawer.
   if (cachedFiles.length < 2) return;
   if (fromNewImport) autoExpandUntil = Date.now() + NEW_IMPORT_GRACE_MS;
-  if (isExpanded) { clearCollapseTimer(); return; }
+  if (isExpanded) {
+    clearCollapseTimer();
+    if (fromNewImport) scheduleImportGraceCheck();
+    return;
+  }
   clearCollapseTimer();
   filePanel.classList.remove('collapsing');
   // 1. Grow the native window first (single setBounds call)
@@ -185,6 +189,7 @@ function requestExpand(fromNewImport = false) {
   requestAnimationFrame(() => {
     isExpanded = true;
     syncState();
+    if (fromNewImport) scheduleImportGraceCheck();
   });
 }
 
@@ -214,6 +219,14 @@ function scheduleCollapse() {
   clearCollapseTimer();
   const importGrace = Math.max(0, autoExpandUntil - Date.now());
   collapseTimer = setTimeout(requestCollapse, Math.max(SHELF_LEAVE_DELAY_MS, importGrace));
+}
+function scheduleImportGraceCheck() {
+  clearCollapseTimer();
+  const remainingGrace = Math.max(0, autoExpandUntil - Date.now());
+  collapseTimer = setTimeout(() => {
+    collapseTimer = null;
+    if (isExpanded && !isPinned && !isPointerOverOverlay()) requestCollapse();
+  }, remainingGrace);
 }
 function isPointerOverOverlay() {
   return body.matches(':hover');
