@@ -8,6 +8,14 @@ const rendererSource = fs.readFileSync(
   path.join(__dirname, '..', 'renderer', 'renderer.js'),
   'utf8'
 );
+const stylesheet = fs.readFileSync(
+  path.join(__dirname, '..', 'renderer', 'style.css'),
+  'utf8'
+);
+const htmlSource = fs.readFileSync(
+  path.join(__dirname, '..', 'renderer', 'index.html'),
+  'utf8'
+);
 
 class FakeClassList {
   constructor() { this.values = new Set(); }
@@ -130,6 +138,36 @@ test('one restored file never expands, and an empty shelf returns to idle', asyn
   await empty.restored;
   assert.equal(empty.body.dataset.state, 'idle');
   assert.equal(empty.elements.count.classList.contains('hidden'), true);
+});
+
+test('image thumbnails load lazily and decode asynchronously', async () => {
+  const imageFile = { name: 'preview.png', path: 'C:/Shelf/preview.png' };
+  const app = createRenderer([imageFile]);
+  await app.restored;
+
+  const image = app.elements.fileList.children[0].children[0].children[0];
+  assert.equal(image.loading, 'lazy');
+  assert.equal(image.decoding, 'async');
+});
+
+test('count font is locally bundled and filenames keep their inherited font', () => {
+  const countRule = stylesheet.match(/#count\s*\{([^}]*)\}/);
+  const filenameRule = stylesheet.match(/\.file-name\s*\{([^}]*)\}/);
+  assert.ok(countRule);
+  assert.ok(filenameRule);
+  assert.match(stylesheet, /BebasNeue-Regular\.ttf/);
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', 'assets', 'BebasNeue-Regular.ttf')));
+  assert.ok(fs.existsSync(path.join(__dirname, '..', 'renderer', 'assets', 'BebasNeue-OFL.txt')));
+  assert.match(countRule[1], /font-family:\s*"Bebas Neue"/);
+  assert.doesNotMatch(filenameRule[1], /font-family/i);
+});
+
+test('panel animation avoids backdrop blur and max-height transitions; Clear all has an SVG icon', () => {
+  assert.match(stylesheet, /transform 220ms cubic-bezier/);
+  assert.doesNotMatch(stylesheet, /backdrop-filter\s*:/i);
+  assert.doesNotMatch(stylesheet, /max-height\s+\d+ms/i);
+  assert.match(htmlSource, /id="clearAllBtn"[\s\S]*?<svg/);
+  assert.match(stylesheet, /\.clear-all-btn\s*\{[^}]*opacity:\s*0\.95/s);
 });
 
 test('Clear all confirms before deleting every file and returns the shelf to idle', async () => {

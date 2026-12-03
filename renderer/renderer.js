@@ -136,6 +136,8 @@ function makeRow(f) {
     const img = document.createElement('img');
     img.src = toFileUrl(f.path);
     img.alt = '';
+    img.loading = 'lazy';
+    img.decoding = 'async';
     img.draggable = false;
     img.onerror = () => { thumb.removeChild(img); thumb.textContent = typeIcon(f.name); };
     thumb.appendChild(img);
@@ -233,10 +235,10 @@ function isPointerOverOverlay() {
   return body.matches(':hover');
 }
 
-// After the CSS collapse transition finishes, snap the window back to icon size
+// After the CSS transform finishes, snap the window back to icon size
 filePanel.addEventListener('transitionend', e => {
   if (e.target !== filePanel) return;
-  if (e.propertyName === 'max-height' && !isExpanded) {
+  if (e.propertyName === 'transform' && !isExpanded) {
     filePanel.classList.remove('collapsing');
     window.ghostDrop.collapseDone();
     // The window moves down 250px on collapse. Chromium may synthesise a

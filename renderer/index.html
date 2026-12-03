@@ -10,11 +10,15 @@
 </head>
 <body data-state="idle" data-loading="false">
 
-  <!-- THE PANEL: zero height when collapsed, CSS-animated upward on hover -->
+  <!-- THE PANEL: clipped outside the collapsed window and compositor-animated on hover -->
   <div id="filePanel">
     <div id="shelfHeader">
       <div class="shelf-actions">
-        <button id="clearAllBtn" class="clear-all-btn" title="Clear all shelf files" aria-label="Clear all shelf files">🗑</button>
+        <button id="clearAllBtn" class="clear-all-btn" title="Clear all shelf files" aria-label="Clear all shelf files">
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M4 7h16M9 7V4h6v3m-9 0 1 13h10l1-13M10 11v6m4-6v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </button>
         <button id="pinBtn" class="pin-btn" title="Pin shelf open">📌</button>
       </div>
     </div>
