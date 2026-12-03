@@ -2,6 +2,8 @@
 
 Ghost-Drop targets Windows x64. Build the production installer on Windows; building the Windows target from Linux requires Wine and is not the supported release path.
 
+Use a supported Node.js LTS release. The repository's `allowScripts` policy approves only the reviewed `electron-winstaller@5.4.0` setup script, which selects the bundled 7-Zip executable for the host architecture. With the committed `package.json` and lockfile, `npm ci` should install cleanly under npm 12 without an unreviewed-script warning. Do not approve all dependency scripts at once. If a dependency change introduces a new blocked script, inspect it first, then approve only that exact package and version.
+
 ## Build locally
 
 From the repository folder on Windows, run:
@@ -34,11 +36,11 @@ Electron's Windows native drag behavior and visual rendering must be tested on W
 4. Keep the release in draft while preparing it, then **publish** it when ready. Draft releases are not available to the in-app updater.
 5. In a disposable Windows environment, install the previous published version, choose **Check for updates** in the tray, wait for the download-ready message, choose **Restart to install update**, and confirm the new version after restart.
 
-`npm run dist` builds the files locally; it does not by itself complete the manual release process. The updater checks for a published GitHub release when the user asks it to check. It downloads an available update but waits for the user to choose **Restart to install update**.
+`npm run dist` builds the files locally; it does not by itself complete the manual release process. The updater checks for a published GitHub release when the user asks it to check. It downloads an available update but waits for the user to choose **Restart to install update**. Test this from the previous *published* version on Windows; a candidate installer alone does not verify the in-app update path.
 
 ## Update Winget separately
 
-Winget does not automatically mirror Ghost-Drop releases. For every new public installer version, update the Winget manifest with the new package version, installer URL, and SHA-256, validate the manifest, and submit it as a pull request to `microsoft/winget-pkgs`. Microsoft validates and reviews that separate submission. The Ghost-Drop GitHub release remains the source for the installer and updater metadata.
+WinGet does not automatically mirror Ghost-Drop releases. For every new public installer version, update the WinGet manifest with the new package version, installer URL, and SHA-256, validate the manifest, and submit it as a pull request to `microsoft/winget-pkgs`. Microsoft validates and reviews that separate submission. The manifest cannot be finalized until the public installer URL and SHA-256 exist. The Ghost-Drop GitHub release remains the source for the installer and updater metadata.
 
 ## Installer notes
 

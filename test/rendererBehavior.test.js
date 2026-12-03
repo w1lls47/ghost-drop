@@ -140,6 +140,25 @@ test('one restored file never expands, and an empty shelf returns to idle', asyn
   assert.equal(empty.elements.count.classList.contains('hidden'), true);
 });
 
+test('native drag-out does not leave the icon stuck in active drag state', async () => {
+  const app = createRenderer(twoFiles);
+  await app.restored;
+
+  app.elements.dropzone.handlers.dragstart({ preventDefault() {} });
+  assert.equal(app.body.dataset.state, 'populated');
+
+  // A synthesized dragenter during the outbound OS drag must be ignored.
+  app.windowHandlers.dragenter();
+  assert.equal(app.body.dataset.state, 'populated');
+
+  // Once the pointer is free, a later inbound file drag must still work.
+  app.windowHandlers.mousemove({ buttons: 0 });
+  app.windowHandlers.dragenter();
+  assert.equal(app.body.dataset.state, 'hover');
+  app.windowHandlers.dragleave();
+  assert.equal(app.body.dataset.state, 'populated');
+});
+
 test('image thumbnails load lazily and decode asynchronously', async () => {
   const imageFile = { name: 'preview.png', path: 'C:/Shelf/preview.png' };
   const app = createRenderer([imageFile]);

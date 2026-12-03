@@ -1,5 +1,5 @@
 /**
- * THE OS INTERCEPTOR (The Bridge) — v1.2.0
+ * THE OS INTERCEPTOR (The Bridge) — v1.3.3
  * ------------------------------------------
  * Handles all IPC between the renderer and the OS / file system.
  *

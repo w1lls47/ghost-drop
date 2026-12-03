@@ -1,5 +1,5 @@
 /**
- * THE UI OVERLAY (The Target) — v1.2.0
+ * THE UI OVERLAY (The Target) — v1.3.3
  * ----------------------------------------
  * ANIMATION APPROACH (why it changed from v1.1):
  * The previous version called setBounds() ~60 times per animation via
@@ -7,14 +7,12 @@
  * compositor batches those calls and only repaints at its own cadence,
  * so the user sees only the first and last frame — no animation.
  *
- * The fix: the window is ALWAYS the full expanded height, but the file
- * panel is visually hidden via CSS (max-height:0 / opacity:0) when
- * collapsed. The CSS transition runs inside Chromium's own compositor,
- * which renders it perfectly regardless of DWM. The native window only
- * ever gets TWO setBounds calls per expand/collapse cycle:
- *   • expand:       one call, immediately to full height (before CSS starts)
- *   • collapse-done: one call, back to icon size (after CSS finishes)
- * This matches how real Windows overlay tools (ShareX, etc.) handle it.
+ * The window starts at icon size. It grows once before the CSS panel
+ * transitions with opacity and transform, then shrinks once after the
+ * transition finishes. This keeps per-frame work inside Chromium's
+ * compositor and limits native resizing to two setBounds calls per cycle:
+ *   • expand:        one call to full height (before CSS starts)
+ *   • collapse-done: one call back to icon size (after CSS finishes)
  */
 
 const { BrowserWindow, screen } = require('electron');
