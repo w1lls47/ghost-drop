@@ -248,6 +248,18 @@ filePanel.addEventListener('transitionend', e => {
 });
 
 // ── Hover (pointer, not file drag) ────────────────────────────────────────────
+function scheduleHoverExpand() {
+  if (cachedFiles.length < 2 || isExpanded || dragDepth > 0) return;
+  clearCollapseTimer();
+  if (expandTimer) return;
+  expandTimer = setTimeout(() => {
+    expandTimer = null;
+    if (!isExpanded && dragDepth === 0 && cachedFiles.length >= 2 && isPointerOverOverlay()) {
+      requestExpand();
+    }
+  }, HOVER_EXPAND_DELAY_MS);
+}
+
 function onPointerEnter() {
   // The OS may not deliver mousemove here when a native drag ends in another app.
   if (outboundDragActive) {
@@ -257,11 +269,7 @@ function onPointerEnter() {
   }
   if (ignoringMouseEnter) return; // suppress post-collapse spurious event
   if (dragDepth > 0) return; // they're carrying a file — don't expand the list
-  clearCollapseTimer();
-  if (!isExpanded && cachedFiles.length >= 2) {
-    clearExpandTimer();
-    expandTimer = setTimeout(requestExpand, HOVER_EXPAND_DELAY_MS); // tiny debounce, avoids accidental opens
-  }
+  scheduleHoverExpand();
 }
 
 function onPointerLeave() {
@@ -336,6 +344,7 @@ window.addEventListener('mousemove', e => {
     dragDepth = 0;
     render();
   }
+  if (e.buttons === 0) scheduleHoverExpand();
 });
 
 async function processDropData(files, items, uriList) {
@@ -617,8 +626,7 @@ window.ghostDrop.listShelf().then(files => {
   // Hover can begin before this asynchronous restore finishes (or the pointer
   // may already be over the icon when the window opens). Honor that hover now.
   if (cachedFiles.length >= 2 && isPointerOverOverlay()) {
-    clearExpandTimer();
-    expandTimer = setTimeout(requestExpand, HOVER_EXPAND_DELAY_MS);
+    scheduleHoverExpand();
   }
 }).catch(error => {
   console.error('Failed to load the persisted shelf files:', error);
