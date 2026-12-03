@@ -159,6 +159,39 @@ test('native drag-out does not leave the icon stuck in active drag state', async
   assert.equal(app.body.dataset.state, 'populated');
 });
 
+test('pointer re-entry cancels an expanded shelf collapse timer', async () => {
+  const app = createRenderer(twoFiles);
+  await app.restored;
+  app.setHover(true);
+  app.body.handlers.pointerenter();
+  await delay(380); // allow the open transition and resize guard to finish
+  assert.equal(app.body.dataset.state, 'expanded');
+
+  app.setHover(false);
+  app.body.handlers.pointerleave();
+  app.setHover(true);
+  app.body.handlers.pointerenter();
+  await delay(900); // longer than the normal leave delay
+
+  assert.equal(app.body.dataset.state, 'expanded');
+  assert.equal(app.elements.filePanel.classList.contains('collapsing'), false);
+});
+
+test('a real pointer leave during window resize is reconciled after the guard', async () => {
+  const app = createRenderer(twoFiles);
+  await app.restored;
+  app.setHover(true);
+  app.body.handlers.pointerenter();
+  await delay(80); // open has started, resize guard is still active
+
+  app.setHover(false);
+  app.body.handlers.pointerleave(); // transient-event guard suppresses this event
+  await delay(1100); // guard expires, then the ordinary 800 ms leave delay elapses
+
+  assert.equal(app.body.dataset.state, 'populated');
+  assert.equal(app.elements.filePanel.classList.contains('collapsing'), true);
+});
+
 test('image thumbnails load lazily and decode asynchronously', async () => {
   const imageFile = { name: 'preview.png', path: 'C:/Shelf/preview.png' };
   const app = createRenderer([imageFile]);

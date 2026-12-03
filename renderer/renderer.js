@@ -39,9 +39,12 @@ let loadingCount  = 0;   // number of active URL/blob fetches
 
 let expandTimer   = null;
 let collapseTimer = null;
+let pointerLeaveGuardTimer = null;
+let pointerEnterGuardTimer = null;
 const HOVER_EXPAND_DELAY_MS = 60;
 const SHELF_LEAVE_DELAY_MS = 800;
 const NEW_IMPORT_GRACE_MS = 5000;
+const WINDOW_RESIZE_GUARD_MS = 120;
 let autoExpandUntil = 0;
 
 // When the native window repositions on expand/collapse (setBounds moves it
@@ -183,11 +186,9 @@ function requestExpand(fromNewImport = false) {
   filePanel.classList.remove('collapsing');
   // 1. Grow the native window first (single setBounds call)
   window.ghostDrop.expand();
-  // 2. The window moves up 250px on expand. Chromium synthesises a spurious
-  //    mouseleave (cursor appears to leave the repositioned window). Ignore
-  //    mouseleave for 300ms so we don't immediately collapse again.
-  ignoringMouseLeave = true;
-  setTimeout(() => { ignoringMouseLeave = false; }, 300);
+  // 2. Ignore only the transient leave caused by resizing, then reconcile
+  //    against the real pointer position so a genuine leave is not lost.
+  guardPointerLeaveDuringResize();
   // 3. One frame later, trigger the CSS transition into the now-available space
   requestAnimationFrame(() => {
     isExpanded = true;
@@ -207,16 +208,35 @@ function requestCollapse() {
   autoExpandUntil = 0;
   filePanel.classList.add('collapsing');
   isExpanded = false;
-  // Guard against immediate re-expand: once collapse starts, mouseenter would
-  // call requestExpand() because isExpanded is now false. Suppress it for the
-  // full transition duration (220ms) plus a margin so the shelf actually closes.
-  ignoringMouseEnter = true;
-  setTimeout(() => { ignoringMouseEnter = false; }, 400);
+  // A genuine pointer re-entry during the close should reverse the CSS
+  // transition instead of being ignored until the shelf has already vanished.
   syncState(); // removes 'expanded' → CSS collapse transition starts
 }
 
 function clearExpandTimer()  { if (expandTimer)  { clearTimeout(expandTimer);  expandTimer  = null; } }
 function clearCollapseTimer(){ if (collapseTimer) { clearTimeout(collapseTimer); collapseTimer = null; } }
+function guardPointerLeaveDuringResize() {
+  clearTimeout(pointerLeaveGuardTimer);
+  ignoringMouseLeave = true;
+  pointerLeaveGuardTimer = setTimeout(() => {
+    pointerLeaveGuardTimer = null;
+    ignoringMouseLeave = false;
+    if (isExpanded && !isPinned && dragDepth === 0 && !isPointerOverOverlay()) {
+      scheduleCollapse();
+    }
+  }, WINDOW_RESIZE_GUARD_MS);
+}
+function guardPointerEnterDuringResize() {
+  clearTimeout(pointerEnterGuardTimer);
+  ignoringMouseEnter = true;
+  pointerEnterGuardTimer = setTimeout(() => {
+    pointerEnterGuardTimer = null;
+    ignoringMouseEnter = false;
+    if (!isExpanded && cachedFiles.length >= 2 && dragDepth === 0 && isPointerOverOverlay()) {
+      scheduleHoverExpand();
+    }
+  }, WINDOW_RESIZE_GUARD_MS);
+}
 function scheduleCollapse() {
   if (!isExpanded || isPinned) return;
   clearCollapseTimer();
@@ -241,19 +261,17 @@ filePanel.addEventListener('transitionend', e => {
   if (e.propertyName === 'transform' && !isExpanded) {
     filePanel.classList.remove('collapsing');
     window.ghostDrop.collapseDone();
-    // The window moves down 250px on collapse. Chromium may synthesise a
-    // spurious mouseenter (window repositions into cursor path). Ignore
-    // mouseenter for 300ms so we don't immediately re-expand.
-    ignoringMouseEnter = true;
-    setTimeout(() => { ignoringMouseEnter = false; }, 300);
+    // The window moves down on collapse. Ignore a resize-generated mouseenter
+    // briefly, then reopen if the real pointer is still over the icon.
+    guardPointerEnterDuringResize();
   }
 });
 
 // ── Hover (pointer, not file drag) ────────────────────────────────────────────
 function scheduleHoverExpand() {
-  if (cachedFiles.length < 2 || isExpanded || dragDepth > 0) return;
+  if (cachedFiles.length < 2 || dragDepth > 0) return;
   clearCollapseTimer();
-  if (expandTimer) return;
+  if (isExpanded || expandTimer) return;
   expandTimer = setTimeout(() => {
     expandTimer = null;
     if (!isExpanded && dragDepth === 0 && cachedFiles.length >= 2 && isPointerOverOverlay()) {

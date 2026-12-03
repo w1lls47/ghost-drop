@@ -131,7 +131,7 @@ body[data-loading="true"] #icon {
   /* Keep layout fixed; only animate compositor-friendly properties. */
   max-height: var(--panel-h);
   opacity: 0;
-  transform: translate3d(0, 8px, 0) scale(0.985);
+  transform: translate3d(0, 10px, 0);
   pointer-events: none;
   visibility: hidden;
   will-change: opacity, transform;
@@ -159,7 +159,7 @@ body[data-loading="true"] #icon {
 /* ── Expanded state ── */
 body[data-state="expanded"] #filePanel {
   opacity: 1;
-  transform: translate3d(0, 0, 0) scale(1);
+  transform: translate3d(0, 0, 0);
   pointer-events: auto;
   visibility: visible;
   transition:
