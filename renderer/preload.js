@@ -14,10 +14,10 @@ contextBridge.exposeInMainWorld('ghostDrop', {
   deleteFile:  (name)               => ipcRenderer.invoke('ghost-drop:delete-file', name),
 
   // ── Window sizing (animation) ─────────────────────────────────────────────
-  /** Expand the native window to its full height — call BEFORE CSS transition. */
-  expand:       ()  => ipcRenderer.send('ghost-drop:expand'),
-  /** Snap window back to icon size — call AFTER CSS collapse transition ends. */
-  collapseDone: ()  => ipcRenderer.send('ghost-drop:collapse-done'),
+  /** Expand the native window and resolve after the main process applies bounds. */
+  expand:       ()  => ipcRenderer.invoke('ghost-drop:expand'),
+  /** Snap to icon size and resolve after the main process applies bounds. */
+  collapseDone: ()  => ipcRenderer.invoke('ghost-drop:collapse-done'),
 
   // ── Outbound ─────────────────────────────────────────────────────────────
   /** Start an OS-native drag carrying the given shelf file paths. */

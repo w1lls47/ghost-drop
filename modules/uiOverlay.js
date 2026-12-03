@@ -72,7 +72,8 @@ function createOverlayWindow() {
 }
 
 /**
- * Wire the two IPC channels the renderer uses to drive window sizing.
+ * Wire acknowledged IPC channels so the renderer animates only after native
+ * window bounds have been updated by the main process.
  *
  * ghost-drop:expand       → called first; snap window to EXPANDED_H so
  *                           there's room for the CSS animation to run into.
@@ -82,16 +83,18 @@ function createOverlayWindow() {
 function wireResizeChannel(ipcMain, win) {
   const { x, bottom } = getAnchor();
 
-  ipcMain.on('ghost-drop:expand', () => {
-    if (!win || win.isDestroyed()) return;
+  ipcMain.handle('ghost-drop:expand', () => {
+    if (!win || win.isDestroyed()) return false;
     // Grow the window UPWARD: keep the bottom edge fixed, raise the top.
     win.setBounds({ x, y: bottom - EXPANDED_H, width: ICON_SIZE, height: EXPANDED_H });
+    return true;
   });
 
-  ipcMain.on('ghost-drop:collapse-done', () => {
-    if (!win || win.isDestroyed()) return;
+  ipcMain.handle('ghost-drop:collapse-done', () => {
+    if (!win || win.isDestroyed()) return false;
     // Shrink back to icon size; bottom edge stays at the same screen position.
     win.setBounds({ x, y: bottom - ICON_SIZE, width: ICON_SIZE, height: ICON_SIZE });
+    return true;
   });
 }
 

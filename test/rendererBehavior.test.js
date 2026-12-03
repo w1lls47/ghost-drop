@@ -66,8 +66,8 @@ function createRenderer(savedFiles = [], options = {}) {
     alert: () => {},
     ghostDrop: {
       listShelf: () => Promise.resolve(savedFiles),
-      expand: () => { expandCalls++; },
-      collapseDone: () => {},
+      expand: () => { expandCalls++; return options.expandPromise ?? Promise.resolve(true); },
+      collapseDone: () => Promise.resolve(true),
       deleteFile: async name => { deletedNames.push(name); return true; },
       startNativeDrag: () => {},
     },
@@ -190,6 +190,27 @@ test('a real pointer leave during window resize is reconciled after the guard', 
 
   assert.equal(app.body.dataset.state, 'populated');
   assert.equal(app.elements.filePanel.classList.contains('collapsing'), true);
+});
+
+test('hover animation waits for native resize acknowledgement without duplicate expansions', async () => {
+  let acknowledgeResize;
+  const expandPromise = new Promise(resolve => { acknowledgeResize = resolve; });
+  const app = createRenderer(twoFiles, { expandPromise });
+  await app.restored;
+  app.setHover(true);
+  app.body.handlers.pointerenter();
+  await delay(80); // hover delay elapsed, but native window resize is still pending
+
+  assert.equal(app.getExpandCalls(), 1);
+  assert.equal(app.body.dataset.state, 'populated'); // panel remains hidden until bounds are ready
+
+  app.windowHandlers.mousemove({ buttons: 0 });
+  await delay(80);
+  assert.equal(app.getExpandCalls(), 1); // in-flight expansion is not restarted
+
+  acknowledgeResize(true);
+  await delay(40);
+  assert.equal(app.body.dataset.state, 'expanded');
 });
 
 test('image thumbnails load lazily and decode asynchronously', async () => {

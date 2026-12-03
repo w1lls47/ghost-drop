@@ -33,6 +33,7 @@ const selectedPaths = new Set();
 let dragDepth     = 0;   // counts OS drag enter/leave pairs (inbound file gesture)
 let outboundDragActive = false; // suppresses synthetic inbound drag state during native drag-out
 let isExpanded    = false;
+let isExpanding   = false;
 let isPinned      = false; // true = shelf stays open regardless of mouse position
 let isReordering  = false;
 let loadingCount  = 0;   // number of active URL/blob fetches
@@ -177,23 +178,35 @@ function requestExpand(fromNewImport = false) {
   // icon + count badge is enough — no need to expand the drawer.
   if (cachedFiles.length < 2) return;
   if (fromNewImport) autoExpandUntil = Date.now() + NEW_IMPORT_GRACE_MS;
-  if (isExpanded) {
+  if (isExpanded || isExpanding) {
     clearCollapseTimer();
     if (fromNewImport) scheduleImportGraceCheck();
     return;
   }
   clearCollapseTimer();
   filePanel.classList.remove('collapsing');
-  // 1. Grow the native window first (single setBounds call)
-  window.ghostDrop.expand();
-  // 2. Ignore only the transient leave caused by resizing, then reconcile
-  //    against the real pointer position so a genuine leave is not lost.
-  guardPointerLeaveDuringResize();
-  // 3. One frame later, trigger the CSS transition into the now-available space
-  requestAnimationFrame(() => {
-    isExpanded = true;
-    syncState();
-    if (fromNewImport) scheduleImportGraceCheck();
+  isExpanding = true;
+  // Ignore transient leave events while the main process applies new bounds.
+  ignoringMouseLeave = true;
+  window.ghostDrop.expand().then(resized => {
+    if (!resized) throw new Error('The native window did not accept expanded bounds.');
+    // Restart the short guard after the acknowledged resize, then wait two
+    // compositor frames before revealing the panel to avoid clipping/flicker.
+    guardPointerLeaveDuringResize();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      isExpanding = false;
+      isExpanded = true;
+      syncState();
+      if (fromNewImport) {
+        scheduleImportGraceCheck();
+      } else if (!isPinned && dragDepth === 0 && !isPointerOverOverlay()) {
+        scheduleCollapse();
+      }
+    }));
+  }).catch(error => {
+    isExpanding = false;
+    ignoringMouseLeave = false;
+    console.error('Failed to expand the overlay window:', error);
   });
 }
 
@@ -260,10 +273,12 @@ filePanel.addEventListener('transitionend', e => {
   if (e.target !== filePanel) return;
   if (e.propertyName === 'transform' && !isExpanded) {
     filePanel.classList.remove('collapsing');
-    window.ghostDrop.collapseDone();
-    // The window moves down on collapse. Ignore a resize-generated mouseenter
-    // briefly, then reopen if the real pointer is still over the icon.
-    guardPointerEnterDuringResize();
+    window.ghostDrop.collapseDone().then(resized => {
+      if (!resized) return;
+      // The window moves down on collapse. Ignore a resize-generated mouseenter
+      // briefly, then reopen if the real pointer is still over the icon.
+      guardPointerEnterDuringResize();
+    }).catch(error => console.error('Failed to resize the overlay window:', error));
   }
 });
 
@@ -271,7 +286,7 @@ filePanel.addEventListener('transitionend', e => {
 function scheduleHoverExpand() {
   if (cachedFiles.length < 2 || dragDepth > 0) return;
   clearCollapseTimer();
-  if (isExpanded || expandTimer) return;
+  if (isExpanded || isExpanding || expandTimer) return;
   expandTimer = setTimeout(() => {
     expandTimer = null;
     if (!isExpanded && dragDepth === 0 && cachedFiles.length >= 2 && isPointerOverOverlay()) {
