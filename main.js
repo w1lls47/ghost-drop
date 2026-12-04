@@ -1,5 +1,5 @@
 /**
- * GHOST-DROP — main process v1.3.3
+ * GHOST-DROP — main process v1.3.4
  * ----------------------------------
  * Boot order is intentional:
  *
@@ -47,10 +47,13 @@ if (app.isPackaged) {
     autoUpdater = require('electron-updater').autoUpdater;
     autoUpdater.autoDownload = true;              // Download silently in background
     autoUpdater.autoInstallOnAppQuit = false;     // User chooses when to restart
-    // Ghost-Drop is unsigned (no code-signing cert). Without this flag,
-    // electron-updater rejects the downloaded installer with ERR_UPDATER_INVALID_SIGNATURE
-    // even though the file is legitimate — it just isn't signed by FlushTech.
-    autoUpdater.verifyUpdateCodeSignature = false;
+    // Ghost-Drop ships without a code-signing certificate, so the downloaded
+    // installer has no digital signature. electron-updater checks this property
+    // with `!= null`, so assigning the boolean `false` does NOT skip the check —
+    // it evaluates as truthy (false != null) and then tries to call false() which
+    // throws "TypeError: false is not a function". The correct disable is a
+    // no-op function that returns null (null = "signature is acceptable").
+    autoUpdater.verifyUpdateCodeSignature = async () => null;
 
     autoUpdater.on('update-available', (info) => {
       writeLog(`update-available version=${info.version}`);
@@ -105,11 +108,14 @@ if (app.isPackaged) {
       downloadPercent  = 0;
       if (tray) tray.setToolTip('Ghost-Drop');
       rebuildTrayMenu();
-      const wasDownloading = err.message && err.message.toLowerCase().includes('download');
+      const isSigError    = err.code === 'ERR_UPDATER_INVALID_SIGNATURE';
+      const wasDownloading = !isSigError && err.message && err.message.toLowerCase().includes('download');
       dialog.showMessageBox({
         type: 'info',
         title: 'Ghost-Drop',
-        message: wasDownloading
+        message: isSigError
+          ? 'Update verification failed. The installer could not be validated after download. Try again or install the latest version manually from GitHub.'
+          : wasDownloading
           ? 'Update download failed. Try "Check for updates" again in a moment.'
           : 'Could not check for updates. Please check your internet connection.',
         buttons: ['OK'],
