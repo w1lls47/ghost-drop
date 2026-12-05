@@ -241,6 +241,9 @@ test('panel animation avoids backdrop blur and max-height transitions; Clear all
   assert.doesNotMatch(stylesheet, /max-height\s+\d+ms/i);
   assert.match(htmlSource, /id="clearAllBtn"[\s\S]*?<svg/);
   assert.match(stylesheet, /\.clear-all-btn\s*\{[^}]*opacity:\s*0\.95/s);
+  // The .collapsing override must keep opacity and transform durations
+  // aligned (both 180 ms) so the compositor finishes both together.
+  assert.match(stylesheet, /\.collapsing\s*\{[\s\S]*?opacity\s+180ms[\s\S]*?transform\s+180ms/);
 });
 
 test('Clear all confirms before deleting every file and returns the shelf to idle', async () => {
